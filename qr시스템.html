@@ -1,0 +1,223 @@
+<!DOCTYPE html>
+<html lang="ko">
+<head>
+<meta charset="UTF-8">
+<title>QR 스캔 기록표</title>
+
+<script src="https://unpkg.com/html5-qrcode"></script>
+
+<style>
+body{
+font-family:Arial;
+text-align:center;
+background:#f2f2f2;
+}
+
+#reader{
+width:400px;
+height:400px;
+margin:auto;
+background:black;
+border-radius:12px;
+}
+
+#status{
+margin-top:15px;
+font-size:20px;
+font-weight:bold;
+}
+
+table{
+margin:30px auto;
+border-collapse:collapse;
+width:750px;
+background:white;
+}
+
+th,td{
+border:1px solid #ccc;
+padding:10px;
+}
+
+th{
+background:#e8e8e8;
+}
+
+.good{
+color:green;
+font-weight:bold;
+}
+
+.bad{
+color:red;
+font-weight:bold;
+}
+</style>
+</head>
+
+<body>
+
+<h2>QR 코드 스캔 시스템</h2>
+
+<div id="reader"></div>
+
+<p id="status">스캔 대기중</p>
+
+<table>
+<thead>
+<tr>
+<th>ID</th>
+<th>유통기한</th>
+<th>스캔날짜</th>
+<th>상태</th>
+</tr>
+</thead>
+
+<tbody id="logTable"></tbody>
+</table>
+
+<script>
+
+const qrScanner = new Html5Qrcode("reader");
+const scannedQR = new Set();
+
+
+/* 날짜 YYYY-MM-DD 생성 */
+function formatDate(date){
+
+const y=date.getFullYear();
+const m=String(date.getMonth()+1).padStart(2,'0');
+const d=String(date.getDate()).padStart(2,'0');
+
+return `${y}-${m}-${d}`;
+}
+
+
+/* 날짜 문자열 → 숫자 변환 */
+function dateToNumber(dateString){
+
+return Number(dateString.replaceAll("-",""));
+
+}
+
+
+/* QR 배열 문자열 처리 */
+function parseQR(decodedText){
+
+// 예: ['00005', '2026-01-01']
+
+decodedText=decodedText
+.replace("[","")
+.replace("]","")
+.replaceAll("'","")
+.replaceAll('"',"");
+
+let data=decodedText.split(",");
+
+return{
+id:data[0].trim(),
+time:data[1].trim().substring(0,10)
+};
+
+}
+
+
+/* QR 스캔 시작 */
+
+qrScanner.start(
+
+{facingMode:"environment"},
+
+{
+fps:10,
+qrbox:{width:250,height:250}
+},
+
+function(decodedText){
+
+const statusText=document.getElementById("status");
+
+
+/* 중복 검사 */
+
+if(scannedQR.has(decodedText)){
+
+statusText.innerText="이미 스캔된 QR코드입니다";
+statusText.style.color="orange";
+
+return;
+
+}
+
+scannedQR.add(decodedText);
+
+
+/* QR 데이터 파싱 */
+
+const qrData=parseQR(decodedText);
+
+const id=qrData.id;
+const expire=qrData.time;
+
+
+/* 오늘 날짜 */
+
+const scanDateText=formatDate(new Date());
+
+
+/* 숫자 비교 */
+
+const scanNumber=dateToNumber(scanDateText);
+const expireNumber=dateToNumber(expire);
+
+
+let productStatus="";
+let statusClass="";
+
+
+/* 폐기 판정 */
+
+if(expireNumber<=scanNumber){
+
+productStatus="폐기상품";
+statusClass="bad";
+
+}else{
+
+productStatus="정상상품";
+statusClass="good";
+
+}
+
+
+/* 화면 상태 표시 */
+
+statusText.innerText="스캔완료";
+statusText.style.color="green";
+
+
+/* 표에 추가 */
+
+let row=`
+<tr>
+<td>${id}</td>
+<td>${expire}</td>
+<td>${scanDateText}</td>
+<td class="${statusClass}">${productStatus}</td>
+</tr>
+`;
+
+document
+.getElementById("logTable")
+.insertAdjacentHTML("afterbegin",row);
+
+},
+
+function(error){}
+
+);
+
+</script>
+
+</body>
+</html>
